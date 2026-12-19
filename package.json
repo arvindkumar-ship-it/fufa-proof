@@ -1,0 +1,33 @@
+{
+  "name": "fufa-proof",
+  "version": "1.0.0",
+  "description": "Winter wedding seating planner + real-time 3D night simulator (WeMakeDevs x AWS Winter Hacks)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p .",
+    "test": "tsx --test test/engine.test.ts && cd solver && python3 test_solver.py",
+    "compare": "tsx scripts/compare.ts 20 42",
+    "pipeline:local": "tsx scripts/pipeline-sfn-local.ts 40",
+    "deploy": "cd infra && sam build && sam deploy --guided",
+    "fuzz": "tsx scripts/fuzz.ts 10 2"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1193.0",
+    "@aws-sdk/client-sfn": "^3.1193.0",
+    "@aws-sdk/lib-dynamodb": "^3.1193.0",
+    "@types/aws-lambda": "^8.10.165",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.170.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  },
+  "dependencies": {
+    "three": "^0.170.0",
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "type": "module"
+}
