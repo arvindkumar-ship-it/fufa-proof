@@ -1,0 +1,202 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Fufa-Proof - winter wedding seating planner and night simulator.
+  HTTP API -> Lambda -> Step Functions (Prepare -> CP-SAT Solve -> Finalize -> Map of simulated nights -> Aggregate) -> DynamoDB.
+
+Globals:
+  Function:
+    Architectures: [x86_64]
+    Timeout: 60
+    MemorySize: 1024
+    Environment:
+      Variables:
+        TABLE: !Ref PlansTable
+
+Resources:
+  PlansTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: pk, AttributeType: S }]
+      KeySchema: [{ AttributeName: pk, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type]
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../
+      Runtime: nodejs22.x
+      Handler: handlers.api
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref PlanStateMachine
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref PlansTable }
+        - StepFunctionsExecutionPolicy: { StateMachineName: !GetAtt PlanStateMachine.Name }
+      Events:
+        CreatePlan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /plans
+            Method: POST
+        GetPlan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: '/plans/{id}'
+            Method: GET
+        Weather:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /weather
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [lambdas/src/handlers.ts]
+        Target: es2022
+        Format: esm
+        OutExtension: ['.js=.mjs']
+        Minify: false
+        Sourcemap: true
+        External: ['@aws-sdk/*']
+
+  PrepareFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../
+      Runtime: nodejs22.x
+      Handler: handlers.prepare
+      Policies: [{ DynamoDBCrudPolicy: { TableName: !Ref PlansTable } }]
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [lambdas/src/handlers.ts]
+        Target: es2022
+        Format: esm
+        OutExtension: ['.js=.mjs']
+        Minify: false
+        Sourcemap: true
+        External: ['@aws-sdk/*']
+
+  FinalizeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../
+      Runtime: nodejs22.x
+      Handler: handlers.finalize
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [lambdas/src/handlers.ts]
+        Target: es2022
+        Format: esm
+        OutExtension: ['.js=.mjs']
+        Minify: false
+        Sourcemap: true
+        External: ['@aws-sdk/*']
+
+  SimulateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../
+      Runtime: nodejs22.x
+      Handler: handlers.simulate
+      MemorySize: 1769   # one full vCPU
+      Timeout: 120
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [lambdas/src/handlers.ts]
+        Target: es2022
+        Format: esm
+        OutExtension: ['.js=.mjs']
+        Minify: false
+        Sourcemap: true
+        External: ['@aws-sdk/*']
+
+  AggregateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../
+      Runtime: nodejs22.x
+      Handler: handlers.aggregate
+      Policies: [{ DynamoDBCrudPolicy: { TableName: !Ref PlansTable } }]
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [lambdas/src/handlers.ts]
+        Target: es2022
+        Format: esm
+        OutExtension: ['.js=.mjs']
+        Minify: false
+        Sourcemap: true
+        External: ['@aws-sdk/*']
+
+  MarkFailedFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../
+      Runtime: nodejs22.x
+      Handler: handlers.markFailed
+      Policies: [{ DynamoDBCrudPolicy: { TableName: !Ref PlansTable } }]
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [lambdas/src/handlers.ts]
+        Target: es2022
+        Format: esm
+        OutExtension: ['.js=.mjs']
+        Minify: false
+        Sourcemap: true
+        External: ['@aws-sdk/*']
+
+  SolverFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      # OR-Tools as a plain zip (about 180 MB unzipped, under Lambda's 250 MB): no Docker, no ECR.
+      CodeUri: ../solver
+      Runtime: python3.12
+      Handler: handler.handler
+      MemorySize: 3008     # new accounts may be capped at 3008 MB; raise to 10240 (6 vCPU) if allowed
+      Timeout: 90
+    Metadata:
+      BuildMethod: makefile
+
+  PlanStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: plan.asl.json
+      DefinitionSubstitutions:
+        PrepareFunctionArn: !GetAtt PrepareFunction.Arn
+        SolverFunctionArn: !GetAtt SolverFunction.Arn
+        FinalizeFunctionArn: !GetAtt FinalizeFunction.Arn
+        SimulateFunctionArn: !GetAtt SimulateFunction.Arn
+        AggregateFunctionArn: !GetAtt AggregateFunction.Arn
+        MarkFailedFunctionArn: !GetAtt MarkFailedFunction.Arn
+      Policies:
+        - LambdaInvokePolicy: { FunctionName: !Ref PrepareFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref SolverFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref FinalizeFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref SimulateFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref AggregateFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref MarkFailedFunction }
+
+Outputs:
+  ApiUrl:
+    Description: Put this in Amplify as VITE_API_URL
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
+  StateMachine:
+    Value: !Ref PlanStateMachine
