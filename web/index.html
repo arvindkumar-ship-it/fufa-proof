@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="hi-Latn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fufa-Proof · Shaadi Night</title>
+    <meta name="claude:search" content="A real-time 3D simulation of a winter wedding night on an Indian marriage lawn, where you play the organiser. Pick characters like Fufa ji, Dada ji or Nani ji and seat them at tables rated green to red for warmth, feuds and izzat, then watch guests arrive, a baraat and heaters running out. Night-time low-poly 3D scene with marigolds, fairy lights and a dashboard. Seating planner, event simulator, wedding management game." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2228%22 fill=%22%23ff8c1a%22/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-name">Fufa-Proof <span>· Shaadi Night</span></div>
+        <div class="brand-sub" id="venue">Bareilly · 19 Dec · mausam: fixture</div>
+        <div class="seg theme-toggle" id="theme" title="Sajawat badlo">
+          <button data-v="din" class="on">🌸 <span class="long">Gulabi </span>din</button>
+          <button data-v="raat">🪔 <span class="long">Genda </span>raat</button>
+        </div>
+      </div>
+      <div class="clock">
+        <div class="clock-time" id="clock">7:00 PM</div>
+        <div class="clock-weather" id="weather">13.6°C · hawa NW 6 km/h</div>
+      </div>
+      <div class="fufa" title="Fufa ji ka naraz meter">
+        <div class="fufa-label">Fufa ji ka naraz meter</div>
+        <div class="fufa-bar"><div class="fufa-fill" id="fufa-fill"></div></div>
+        <div class="fufa-value" id="fufa-value">0%</div>
+      </div>
+    </header>
+
+    <aside class="panel left" id="controls">
+      <button class="panel-close" data-side="left" title="Controls band karo" aria-label="Controls band karo"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><line x1="7.5" y1="3.5" x2="7.5" y2="16.5"/></svg></button>
+      <section>
+        <h3>1 · Kaun baithega kahan</h3>
+        <div class="seg" id="mode">
+          <button data-v="noPlan">Bina plan<small>log khud baithenge</small></button>
+          <button data-v="plan" class="on">Fufa-Proof plan<small>reserved boards + heater plan</small></button>
+        </div>
+      </section>
+      <section>
+        <h3>2 · 9 PM ka phone call</h3>
+        <p class="note">Sharma ji (Meerut): 6 log aur, 2 bujurg. 9:40 tak.</p>
+        <div class="seg three" id="rsvp">
+          <button data-v="none">Kuch nahi</button>
+          <button data-v="naive">Poora re-plan</button>
+          <button data-v="minChurn" class="on">Min-churn</button>
+        </div>
+      </section>
+      <section>
+        <h3>3 · Tent wala</h3>
+        <label class="row">Heater <input type="range" id="heaters" min="4" max="12" value="8" /><b id="heaters-v">8</b></label>
+        <div class="kanaat">
+          <span>Kanaat:</span>
+          <label><input type="checkbox" data-edge="north" checked />Uttar</label>
+          <label><input type="checkbox" data-edge="west" />Pashchim</label>
+          <label><input type="checkbox" data-edge="south" />Dakshin</label>
+          <label><input type="checkbox" data-edge="east" />Purab</label>
+        </div>
+        <p class="hint" id="kanaat-hint"></p>
+      </section>
+      <section class="actions">
+        <button class="primary" id="btn-plan">Plan banao</button>
+        <div class="plan-status" id="plan-status">Plan abhi bana nahi</div>
+      </section>
+      <section>
+        <h3>Raat chalao</h3>
+        <div class="playrow">
+          <button id="btn-play" class="primary">▶ Shuru</button>
+          <button id="btn-reset">↺</button>
+          <div class="seg four" id="speed">
+            <button data-v="1">1×</button>
+            <button data-v="4" class="on">4×</button>
+            <button data-v="12">12×</button>
+            <button data-v="30">30×</button>
+          </div>
+        </div>
+        <label class="row check"><input type="checkbox" id="heatmap" /> Thand ka map (feels-like)</label>
+        <p class="note small"><span style="color:#6ea8ff">■ neela</span>: bujurg ke liye thand (11°C se neeche) · <span style="color:#ffb43c">■ peela-narangi</span>: garam</p>
+        <div class="seg four cams" id="cams">
+          <button data-v="overview">Poora lawn</button>
+          <button data-v="gate">Gate</button>
+          <button data-v="heater">Heater</button>
+          <button data-v="stage">Stage</button>
+        </div>
+      </section>
+      <section>
+        <button id="btn-compare">30 raatein simulate karo</button>
+        <p class="note small" id="compare-note">Same plan, alag-alag raatein: kaun aaya, kab aaya, kiska gas khatam hua.</p>
+      </section>
+    </aside>
+
+    <aside class="panel right" id="metrics">
+      <button class="panel-close" data-side="right" title="Mehmaan panel band karo" aria-label="Mehmaan panel band karo"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><line x1="12.5" y1="3.5" x2="12.5" y2="16.5"/></svg></button>
+      <h3>Khaas mehmaan · khud bithao</h3>
+      <input id="fam-search" list="fam-list" placeholder="Kisi bhi family ka naam dhoondho…" autocomplete="off" />
+      <datalist id="fam-list"></datalist>
+      <div id="vip-list"></div>
+      <label class="row check"><input type="checkbox" id="names" checked /> Naam dikhao</label>
+      <p class="note small" id="manual-note"></p>
+      <button id="clear-manual" class="hidden ghost">Mere badlav hatao</button>
+      <h3 class="gap">Aaj raat ka hisaab</h3>
+      <div class="metric" data-k="elderColdMin"><span>Bujurg thand mein</span><b>0</b><i>min</i></div>
+      <div class="metric" data-k="eldersColdOver30"><span>30+ min thand wale bujurg</span><b>0</b><i></i></div>
+      <div class="metric" data-k="feudIncidents"><span>Mausa ji vs Mausa ji</span><b>0</b><i>bahas</i></div>
+      <div class="metric" data-k="wheelchairBlocked"><span>Wheelchair atki</span><b>0</b><i>baar</i></div>
+      <div class="metric" data-k="standingMin"><span>Khade log</span><b>0</b><i>person-min</i></div>
+      <div class="metric" data-k="familiesMoved"><span>Families uthayi</span><b>0</b><i></i></div>
+      <div class="metric" data-k="guestsArrived"><span>Mehmaan aaye</span><b>0</b><i>/ 416 seats</i></div>
+      <div class="legend">
+        <div><i class="dot l"></i>Ladkiwale</div>
+        <div><i class="dot b"></i>Baraat (safa)</div>
+        <div><i class="dot e"></i>Bujurg (shawl)</div>
+        <div><i class="dot o"></i>Organiser</div>
+      </div>
+      <p class="note small" id="solver-note"></p>
+    </aside>
+
+    <button class="panel-open left" data-side="left" title="Controls kholo" aria-label="Controls kholo"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><line x1="7.5" y1="3.5" x2="7.5" y2="16.5"/></svg><span>Controls</span></button>
+    <button class="panel-open right" data-side="right" title="Mehmaan panel kholo" aria-label="Mehmaan panel kholo"><span>Mehmaan</span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><line x1="12.5" y1="3.5" x2="12.5" y2="16.5"/></svg></button>
+    <div class="mobile-bar">
+      <button id="toggle-left">⚙ Controls</button>
+      <button id="toggle-right">👥 Mehmaan</button>
+    </div>
+
+    <div class="select-bar hidden" id="select-bar"><span id="select-text"></span><button id="select-cancel" title="Cancel (Esc)">✕</button></div>
+    <div class="toast" id="toast"></div>
+
+    <div class="ticker" id="ticker"></div>
+    <div class="tooltip" id="tooltip"></div>
+
+    <div class="modal hidden" id="modal">
+      <div class="modal-card">
+        <button class="close" id="modal-close">×</button>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
