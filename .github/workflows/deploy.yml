@@ -1,14 +1,13 @@
 # Deploys the backend (SAM: Lambdas, Step Functions, DynamoDB, HTTP API) to AWS.
 # Runs only when started by hand (Actions tab -> "Deploy backend" -> Run workflow).
-# AWS access uses OIDC: GitHub assumes the IAM role in the repo variable AWS_ROLE_ARN,
-# so no AWS access keys are stored anywhere.
+# AWS access uses an IAM user's access key stored in GitHub repository secrets
+# (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY). Delete the key after the deploy.
 name: Deploy backend
 
 on:
   workflow_dispatch:
 
 permissions:
-  id-token: write   # lets the job ask AWS for short-lived credentials
   contents: read
 
 concurrency:
@@ -38,10 +37,11 @@ jobs:
         with:
           use-installer: true
 
-      - name: Sign in to AWS (OIDC, no keys)
+      - name: Sign in to AWS
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Install
