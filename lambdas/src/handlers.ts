@@ -178,8 +178,8 @@ export async function aggregate(ev: AggregateIn) {
   await ddb.send(new UpdateCommand({
     TableName: TABLE,
     Key: { pk: `plan#${ev.planId}` },
-    UpdateExpression: 'SET #s = :s, plan = :p, summaries = :sum, weather = :w, winner = :win, alternatives = :alt, violations = :v, cpsat = :c',
-    ExpressionAttributeNames: { '#s': 'status' },
+    UpdateExpression: 'SET #s = :s, #plan = :p, #summaries = :sum, #weather = :w, #winner = :win, #alternatives = :alt, #violations = :v, #cpsat = :c',
+    ExpressionAttributeNames: { '#s': 'status', '#plan': 'plan', '#summaries': 'summaries', '#weather': 'weather', '#winner': 'winner', '#alternatives': 'alternatives', '#violations': 'violations', '#cpsat': 'cpsat' },
     ExpressionAttributeValues: {
       ':s': 'SUCCEEDED',
       ':p': plan,
